@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deal Dynasty — Business Strategy Game</title>
+<style>
+/* ========== RESET & BASE ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --gold: #f0c040;
+  --gold-dark: #c89a20;
+  --green: #2ecc71;
+  --red: #e74c3c;
+  --blue: #3498db;
+  --purple: #9b59b6;
+  --dark: #1a1a2e;
+  --darker: #0f0f1e;
+  --card: #16213e;
+  --card-light: #1c2f50;
+  --text: #e8e8f0;
+  --text-dim: #8888aa;
+  --radius: 14px;
+  --shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--darker);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* animated background */
+body::before {
+  content: '';
+  position: fixed;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(ellipse at 30% 20%, rgba(240,192,64,0.06) 0%, transparent 50%),
+              radial-gradient(ellipse at 70% 80%, rgba(52,152,219,0.06) 0%, transparent 50%);
+  animation: bgShift 20s ease-in-out infinite alternate;
+  z-index: -1;
+}
+@keyframes bgShift {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  100% { transform: translate(3%, 3%) rotate(4deg); }
+}
+
+/* ========== LAYOUT ========== */
+#app {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 20px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ========== HUD ========== */
+.hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid rgba(240,192,64,0.15);
+  border-radius: var(--radius);
+  padding: 12px 20px;
+  margin-bottom: 20px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.hud-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.95rem;
+}
+.hud-item .label { color: var(--text-dim); font-size: 0.8rem; }
+.hud-item .value { font-weight: 700; font-size: 1.1rem; }
+.hud-money .value { color: var(--green); }
+.hud-rep .value { color: var(--gold); }
+.hud-round .value { color: var(--blue); }
+
+/* ========== SCREEN CONTAINER ========== */
+.screen {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  animation: fadeSlideIn 0.5s ease;
+}
+.screen.active { display: flex; }
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ========== TITLE SCREEN ========== */
+.title-screen {
+  text-align: center;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  padding: 40px 20px;
+}
+.title-logo {
+  font-size: 3.5rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--gold), #ffdd70, var(--gold-dark));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: none;
+  letter-spacing: -1px;
+  line-height: 1.1;
+}
+.title-sub {
+  font-size: 1.15rem;
+  color: var(--text-dim);
+  max-width: 520px;
+  line-height: 1.6;
+}
+.title-concepts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  max-width: 600px;
+}
+.concept-tag {
+  background: var(--card);
+  border: 1px solid rgba(240,192,64,0.2);
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  color: var(--gold);
+}
+
+/* ========== BUTTONS ========== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 32px;
+  border: none;
+  border-radius: 50px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.3); }
+.btn:active { transform: translateY(0); }
+
+.btn-gold {
+  background: linear-gradient(135deg, var(--gold), #e8b020);
+  color: #1a1a2e;
+}
+.btn-blue {
+  background: linear-gradient(135deg, var(--blue), #2471a3);
+  color: white;
+}
+.btn-green {
+  background: linear-gradient(135deg, var(--green), #1fa85a);
+  color: white;
+}
+.btn-outline {
+  background: transparent;
+  border: 2px solid var(--gold);
+  color: var(--gold);
+}
+.btn-outline:hover { background: var(--gold); color: var(--dark); }
+
+.btn-small {
+  padding: 10px 20px;
+  font-size: 0.9rem;
+}
+
+/* ========== ROUND INTRO ========== */
+.round-intro {
+  text-align: center;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 40px 20px;
+}
+.round-number {
+  font-size: 1rem;
+  color: var(--blue);
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  font-weight: 700;
+}
+.round-title {
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: var(--gold);
+}
+.round-concept {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  background: var(--card);
+  padding: 6px 18px;
+  border-radius: 20px;
+  border: 1px solid rgba(240,192,64,0.15);
+}
+.round-story {
+  max-width: 580px;
+  line-height: 1.7;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+.round-teach {
+  max-width: 560px;
+  background: var(--card);
+  border-left: 3px solid var(--gold);
+  padding: 14px 18px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  line-height: 1.6;
+  text-align: left;
+}
+
+/* ========== GAME PLAY AREA ========== */
+.play-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.scenario-box {
+  background: var(--card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: var(--radius);
+  padding: 24px;
+  line-height: 1.7;
+}
+.scenario-box h3 {
+  color: var(--gold);
+  margin-bottom: 10px;
+  font-size: 1.15rem;
+}
+.scenario-box p {
+  color: var(--text);
+  font-size: 0.98rem;
+}
+.scenario-box .highlight {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* choice cards */
+.choices {
+  display: grid;
+  gap: 12px;
+}
+.choices.two-col { grid-template-columns: 1fr 1fr; }
+.choices.three-col { grid-template-columns: 1fr 1fr 1fr; }
+@media (max-width: 600px) {
+  .choices.two-col, .choices.three-col { grid-template-columns: 1fr; }
+}
+
+.choice-card {
+  background: var(--card);
+  border: 2px solid rgba(255,255,255,0.06);
+  border-radius: var(--radius);
+  padding: 20px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  text-align: left;
+}
+.choice-card:hover {
+  border-color: var(--gold);
+  background: var(--card-light);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(240,192,64,0.1);
+}
+.choice-card.selected {
+  border-color: var(--gold);
+  background: rgba(240,192,64,0.08);
+}
+.choice-card .choice-label {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.choice-card .choice-desc {
+  font-size: 0.88rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+/* sliders */
+.slider-group {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+.slider-group label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.slider-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--gold);
+  height: 6px;
+}
+.slider-val {
+  font-weight: 700;
+  color: var(--gold);
+  min-width: 60px;
+  text-align: right;
+}
+
+/* ========== RESULT SCREEN ========== */
+.result-box {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 28px;
+  text-align: center;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.result-box h3 {
+  font-size: 1.5rem;
+  margin-bottom: 6px;
+}
+.result-box .result-grade {
+  font-size: 2rem;
+  font-weight: 900;
+  margin: 10px 0;
+}
+.result-grade.great { color: var(--green); }
+.result-grade.ok { color: var(--gold); }
+.result-grade.bad { color: var(--red); }
+
+.result-earnings {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 14px 0;
+}
+.result-earnings .earn-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.earn-item .earn-label { font-size: 0.8rem; color: var(--text-dim); }
+.earn-item .earn-value { font-size: 1.3rem; font-weight: 700; }
+.earn-item .earn-value.money { color: var(--green); }
+.earn-item .earn-value.rep { color: var(--gold); }
+
+.result-explanation {
+  background: rgba(0,0,0,0.2);
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+  text-align: left;
+  line-height: 1.65;
+  font-size: 0.92rem;
+  color: var(--text-dim);
+}
+.result-explanation strong {
+  color: var(--gold);
+}
+
+/* ========== FINAL SCREEN ========== */
+.final-screen {
+  text-align: center;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  padding: 40px 20px;
+}
+.final-rank {
+  font-size: 3rem;
+  font-weight: 900;
+}
+.final-stats {
+  display: flex;
+  gap: 32px;
+  justify-content: center;
+}
+.final-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.final-stat .fs-val {
+  font-size: 2rem;
+  font-weight: 800;
+}
+.final-stat .fs-label {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.final-breakdown {
+  width: 100%;
+  max-width: 600px;
+  text-align: left;
+}
+.final-breakdown h4 {
+  color: var(--gold);
+  margin-bottom: 10px;
+  font-size: 1.1rem;
+}
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--card);
+  border-radius: 8px;
+  margin-bottom: 6px;
+  align-items: center;
+}
+.breakdown-row .br-name { font-weight: 600; }
+.breakdown-row .br-score { color: var(--gold); font-weight: 700; }
+
+/* ========== MULTI-STEP (for rounds with sub-steps) ========== */
+.sub-step { display: none; }
+.sub-step.active { display: block; }
+
+/* ========== RIVAL TABLE ========== */
+.rival-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+}
+.rival-table th, .rival-table td {
+  padding: 8px 12px;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.rival-table th {
+  color: var(--gold);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.rival-table td { font-size: 0.95rem; }
+
+/* ========== PARTY PANELS ========== */
+.party-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  .party-panels { grid-template-columns: 1fr; }
+}
+.party-panel {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 16px;
+  border: 2px solid transparent;
+  transition: all 0.2s;
+}
+.party-panel h4 {
+  font-size: 0.95rem;
+  margin-bottom: 6px;
+}
+.party-panel p {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+/* ========== MISC ========== */
+.spacer { flex: 1; }
+.mt-12 { margin-top: 12px; }
+.mt-20 { margin-top: 20px; }
+.mb-10 { margin-bottom: 10px; }
+.text-center { text-align: center; }
+.text-dim { color: var(--text-dim); }
+.text-gold { color: var(--gold); }
+.text-green { color: var(--green); }
+.text-red { color: var(--red); }
+.text-blue { color: var(--blue); }
+.fw-700 { font-weight: 700; }
+.fs-sm { font-size: 0.88rem; }
+
+/* progress bar */
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.progress-bar .fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), #ffdd70);
+  border-radius: 3px;
+  transition: width 0.5s ease;
+}
+
+/* confetti canvas */
+#confetti {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 999;
+}
+</style>
+</head>
+<body>
+
+<canvas id="confetti"></canvas>
+
+<div id="app">
+  <!-- HUD -->
+  <div class="hud" id="hud" style="display:none;">
+    <div class="hud-item hud-round">
+      <span class="label">Round</span>
+      <span class="value" id="hud-round">1/7</span>
+    </div>
+    <div class="progress-bar" style="flex:1; min-width:100px;">
+      <div class="fill" id="hud-progress" style="width:0%"></div>
+    </div>
+    <div class="hud-item hud-money">
+      <span class="label">Cash</span>
+      <span class="value" id="hud-money">$10,000</span>
+    </div>
+    <div class="hud-item hud-rep">
+      <span class="label">Rep</span>
+      <span class="value" id="hud-rep">50</span>
+    </div>
+  </div>
+
+  <!-- TITLE SCREEN -->
+  <div class="screen title-screen active" id="screen-title">
+    <div class="title-logo">DEAL DYNASTY</div>
+    <div class="title-sub">
+      Build your business empire in 7 high-stakes rounds. Every deal, pitch, and handshake tests your strategy skills. Do you have what it takes to become the ultimate tycoon?
+    </div>
+    <div class="title-concepts">
+      <span class="concept-tag">Signaling & Screening</span>
+      <span class="concept-tag">BATNA Analysis</span>
+      <span class="concept-tag">Information Asymmetry</span>
+      <span class="concept-tag">Repeated Games</span>
+      <span class="concept-tag">Reputation Strategy</span>
+      <span class="concept-tag">Commitment Devices</span>
+      <span class="concept-tag">Multi-Party Bargaining</span>
+    </div>
+    <button class="btn btn-gold" onclick="startGame()">Start Your Empire</button>
+  </div>
+
+  <!-- ROUND INTRO (reused) -->
+  <div class="screen round-intro" id="screen-intro"></div>
+
+  <!-- GAMEPLAY (reused) -->
+  <div class="screen" id="screen-play">
+    <div class="play-area" id="play-area"></div>
+  </div>
+
+  <!-- RESULT (reused) -->
+  <div class="screen" id="screen-result">
+    <div id="result-content"></div>
+  </div>
+
+  <!-- FINAL SCREEN -->
+  <div class="screen final-screen" id="screen-final"></div>
+</div>
+
+<script>
+// =========================================================
+// GAME STATE
+// =========================================================
+const state = {
+  money: 10000,
+  rep: 50,
+  round: 0,
+  scores: [],       // { round, title, moneyEarned, repEarned, grade }
+  roundData: {},     // temp data per round
+};
+
+function updateHUD() {
+  document.getElementById('hud-round').textContent = `${state.round}/7`;
+  document.getElementById('hud-money').textContent = `$${state.money.toLocaleString()}`;
+  document.getElementById('hud-rep').textContent = state.rep;
+  document.getElementById('hud-progress').style.width = `${(state.round / 7) * 100}%`;
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame() {
+  state.money = 10000;
+  state.rep = 50;
+  state.round = 0;
+  state.scores = [];
+  document.getElementById('hud').style.display = 'flex';
+  updateHUD();
+  nextRound();
+}
+
+function nextRound() {
+  state.round++;
+  state.roundData = {};
+  if (state.round > 7) {
+    showFinal();
+    return;
+  }
+  updateHUD();
+  showRoundIntro(state.round);
+}
+
+// =========================================================
+// ROUND DEFINITIONS
+// =========================================================
+const rounds = {
+  1: {
+    title: 'Startup Pitch',
+    concept: 'Signaling & Screening',
+    story: `You've built an app and need $50,000 from investors. Problem is, tons of people pitch bad ideas every day. You need to <strong>signal</strong> that you're the real deal, while investors will <strong>screen</strong> you to separate winners from fakers.`,
+    teach: `<strong>Signaling</strong> = costly actions that prove your quality (like getting a degree to show you're smart). <strong>Screening</strong> = tests the other side uses to filter out low-quality options. Only credible, hard-to-fake signals work!`,
+  },
+  2: {
+    title: 'Deal or No Deal',
+    concept: 'BATNA & Outside Options',
+    story: `A big retail chain wants to buy your product exclusively. They're offering $20,000 — but you also have a smaller offer from an online store for $12,000. Your <strong>BATNA</strong> (Best Alternative To a Negotiated Agreement) determines your bargaining power.`,
+    teach: `<strong>BATNA</strong> = your best backup plan if the current deal falls through. The better your BATNA, the more power you have to push for a better deal. Never accept less than your BATNA!`,
+  },
+  3: {
+    title: 'The Insider Edge',
+    concept: 'Information Asymmetry',
+    story: `You're looking to buy a food truck business. The seller says it makes good money — but you suspect they might be hiding something. The seller knows way more about the business than you do. This is <strong>information asymmetry</strong>.`,
+    teach: `<strong>Information asymmetry</strong> = when one side of a deal knows more than the other. The informed side can exploit this advantage. Smart buyers use due diligence, warranties, and guarantees to protect themselves.`,
+  },
+  4: {
+    title: 'Rival Returns',
+    concept: 'Repeated Game Dynamics',
+    story: `You and a rival coffee shop are on the same street. Each week, you both decide whether to keep prices normal or slash them. If you both slash, you both lose. If only one slashes, they steal all the customers. This repeats for 5 weeks.`,
+    teach: `In <strong>repeated games</strong>, players meet again and again. This changes strategy — cooperation can emerge because cheaters get punished later. "Tit-for-tat" (copy what they did last time) is famously effective!`,
+  },
+  5: {
+    title: 'Brand Builder',
+    concept: 'Reputation as Strategic Asset',
+    story: `Your business is growing. You face a series of decisions that affect your reputation. A strong reputation brings loyal customers and better deals — but building it requires saying no to quick profits.`,
+    teach: `<strong>Reputation</strong> is a strategic asset — it takes time to build but can be destroyed instantly. Businesses with strong reputations can charge premium prices and attract better partners. It's an investment in future payoffs.`,
+  },
+  6: {
+    title: 'Lock It In',
+    concept: 'Commitment Devices',
+    story: `You're negotiating a major partnership deal. The other company is nervous you'll bail. You need to make a <strong>credible commitment</strong> — put something on the line that proves you're serious — to close the deal.`,
+    teach: `<strong>Commitment devices</strong> = actions that lock you into a promise, making it costly to back out. Examples: signing a contract with penalties, making a public announcement, burning your bridges. The key is making the commitment believable.`,
+  },
+  7: {
+    title: 'Boardroom Brawl',
+    concept: 'Multi-Party Bargaining',
+    story: `Three companies want to build a shopping mall together: your company (construction), a tech firm (smart building systems), and a bank (financing). Each has different goals. You need at least 2 of 3 parties to agree on a plan.`,
+    teach: `<strong>Multi-party bargaining</strong> is way harder than 2-person deals. Coalitions form, side-deals happen, and you can get left out. The key: figure out who needs who, build alliances, and make yourself indispensable.`,
+  }
+};
+
+// =========================================================
+// ROUND INTRO
+// =========================================================
+function showRoundIntro(n) {
+  const r = rounds[n];
+  const el = document.getElementById('screen-intro');
+  el.innerHTML = `
+    <div class="round-number">Round ${n} of 7</div>
+    <div class="round-title">${r.title}</div>
+    <div class="round-concept">${r.concept}</div>
+    <div class="round-story">${r.story}</div>
+    <div class="round-teach">${r.teach}</div>
+    <button class="btn btn-gold mt-20" onclick="startRoundPlay(${n})">Let's Go</button>
+  `;
+  showScreen('screen-intro');
+}
+
+// =========================================================
+// ROUND PLAY DISPATCHER
+// =========================================================
+function startRoundPlay(n) {
+  const area = document.getElementById('play-area');
+  area.innerHTML = '';
+  switch (n) {
+    case 1: playRound1(area); break;
+    case 2: playRound2(area); break;
+    case 3: playRound3(area); break;
+    case 4: playRound4(area); break;
+    case 5: playRound5(area); break;
+    case 6: playRound6(area); break;
+    case 7: playRound7(area); break;
+  }
+  showScreen('screen-play');
+}
+
+// =========================================================
+// ROUND 1: STARTUP PITCH (Signaling & Screening)
+// =========================================================
+function playRound1(area) {
+  area.innerHTML = `
+    <div class="scenario-box">
+      <h3>The Investor Meeting</h3>
+      <p>You walk into a room of angel investors. They see 20 pitches a day. You need to <span class="highlight">signal</span> that your startup is worth their $50,000. Choose your strategy:</p>
+    </div>
+    <div class="choices two-col" id="r1-choices">
+      <div class="choice-card" onclick="r1Pick('prototype')">
+        <div class="choice-label">A) Show a Working Prototype</div>
+        <div class="choice-desc">You spent 3 months building a real demo. Cost you $3,000 in development — but it proves your idea actually works.</div>
+      </div>
+      <div class="choice-card" onclick="r1Pick('slides')">
+        <div class="choice-label">B) Flashy Slide Deck</div>
+        <div class="choice-desc">A beautiful 20-slide presentation with cool graphics and big revenue projections. Looks impressive but anyone could make this.</div>
+      </div>
+      <div class="choice-card" onclick="r1Pick('endorsement')">
+        <div class="choice-label">C) Expert Endorsement</div>
+        <div class="choice-desc">You got a well-known tech CEO to write a recommendation letter for your startup. Took months of networking.</div>
+      </div>
+      <div class="choice-card" onclick="r1Pick('money')">
+        <div class="choice-label">D) Invest Your Own Money</div>
+        <div class="choice-desc">You put $5,000 of your own savings into the company. You have skin in the game — if the startup fails, you lose real money.</div>
+      </div>
+    </div>
+  `;
+}
+
+function r1Pick(choice) {
+  document.querySelectorAll('#r1-choices .choice-card').forEach(c => c.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+
+  const results = {
+    prototype: { money: 8000, rep: 12, grade: 'great',
+      text: `The investors were impressed! A working prototype is a <strong>costly signal</strong> — it took real time and money to build, so it proves you're serious and capable. Fakers can't easily fake a working product. The investors funded you for $50,000! After costs, you netted <strong>$8,000 profit</strong>.` },
+    slides: { money: 0, rep: -5, grade: 'bad',
+      text: `The investors yawned. Pretty slides are a <strong>cheap signal</strong> — anyone can make them, so they don't separate good startups from bad ones. The investors see through this because it fails their <strong>screening</strong> test. They passed.` },
+    endorsement: { money: 6000, rep: 10, grade: 'great',
+      text: `Strong move! An endorsement from a respected CEO is a <strong>costly signal</strong> — it took real effort to earn, and the CEO's own reputation is on the line. This passed the investor's <strong>screening</strong> test. Funded for $50,000, netting <strong>$6,000</strong> after expenses.` },
+    money: { money: 5000, rep: 8, grade: 'ok',
+      text: `Good thinking! Investing your own money is a classic <strong>signal</strong> — it proves you believe in the idea because you'll lose money if it fails. Investors see this as credible. They funded you, netting <strong>$5,000</strong> (after your $5K investment).` },
+  };
+
+  const r = results[choice];
+  setTimeout(() => showRoundResult(1, 'Startup Pitch', r.money, r.rep, r.grade, r.text), 400);
+}
+
+// =========================================================
+// ROUND 2: DEAL OR NO DEAL (BATNA)
+// =========================================================
+function playRound2(area) {
+  area.innerHTML = `
+    <div class="scenario-box">
+      <h3>The Negotiation Table</h3>
+      <p>MegaMart offers <span class="highlight">$20,000</span> for exclusive rights to sell your product. You also have a backup offer from ShopOnline for <span class="highlight">$12,000</span> (your BATNA).</p>
+      <p class="mt-12">First, decide: do you want to try to improve your BATNA before negotiating?</p>
+    </div>
+    <div class="choices two-col">
+      <div class="choice-card" onclick="r2Step1('improve')">
+        <div class="choice-label">A) Improve Your BATNA First</div>
+        <div class="choice-desc">Spend $2,000 to pitch to more buyers and try to get a better backup offer before negotiating with MegaMart.</div>
+      </div>
+      <div class="choice-card" onclick="r2Step1('skip')">
+        <div class="choice-label">B) Negotiate Now</div>
+        <div class="choice-desc">Go straight to MegaMart with your current $12,000 BATNA.</div>
+      </div>
+    </div>
+  `;
+}
+
+function r2Step1(choice) {
+  const area = document.getElementById('play-area');
+  let batna = 12000;
+  if (choice === 'improve') {
+    batna = 16000; // found a better offer
+    state.roundData.spent = 2000;
+  } else {
+    state.roundData.spent = 0;
+  }
+  state.roundData.batna = batna;
+
+  area.innerHTML = `
+    <div class="scenario-box">
+      <h3>Negotiation Time</h3>
+      <p>Your BATNA is now <span class="highlight">$${batna.toLocaleString()}</span>. ${choice === 'improve' ? 'Nice — you found a better backup offer from TrendyShop!' : ''}</p>
+      <p class="mt-12">MegaMart's first offer: <span class="highlight">$20,000</span>. What's your counter-offer?</p>
+    </div>
+    <div class="choices two-col">
+      <div class="choice-card" onclick="r2Step2('accept')">
+        <div class="choice-label">A) Accept $20,000</div>
+        <div class="choice-desc">Take the offer. A bird in the hand, right?</div>
+      </div>
+      <div class="choice-card" onclick="r2Step2('push')">
+        <div class="choice-label">B) Push for $28,000</div>
+        <div class="choice-desc">Counter aggressively. "I have other offers and I know my product's value."</div>
+      </div>
+      <div class="choice-card" onclick="r2Step2('moderate')">
+        <div class="choice-label">C) Counter at $24,000</div>
+        <div class="choice-desc">A reasonable counter. Show you know your worth without being greedy.</div>
+      </div>
+      <div class="choice-card" onclick="r2Step2('bluff')">
+        <div class="choice-label">D) Bluff — Claim $25K BATNA</div>
+        <div class="choice-desc">Lie about having a $25,000 backup offer to push MegaMart higher.</div>
+      </div>
+    </div>
+  `;
+}
+
+function r2Step2(choice) {
+  const batna = state.roundData.batna;
+  const spent = state.roundData.spent;
+  const results = {
+    accept: {
+      money: 20000 - spent, rep: 3, grade: batna >= 16000 ? 'ok' : 'ok',
+      text: `You took the first offer. Not bad, but if your BATNA was strong, you could have pushed higher! In BATNA analysis, <strong>knowing your walkaway point gives you leverage</strong>. You left money on the table — MegaMart was willing to go higher.`
+    },
+    push: {
+      money: batna >= 16000 ? 26000 - spent : 12000, rep: batna >= 16000 ? 8 : -3,
+      grade: batna >= 16000 ? 'great' : 'bad',
+      text: batna >= 16000
+        ? `Bold move — and it worked because your BATNA backed it up! MegaMart met you in the middle at $26,000. <strong>A strong BATNA gives you real power</strong> to negotiate aggressively. They knew you'd walk if they said no.`
+        : `MegaMart called your bluff! With a weak $12,000 BATNA, pushing too hard made them walk away. You had to fall back to your backup offer. <strong>Lesson: don't negotiate beyond what your BATNA supports.</strong>`
+    },
+    moderate: {
+      money: 23000 - spent, rep: 6, grade: 'great',
+      text: `Smart negotiating! MegaMart countered and you settled at $23,000. A moderate push shows confidence without overplaying your hand. <strong>The ideal counter-offer sits between the initial offer and what your BATNA supports.</strong> Well played!`
+    },
+    bluff: {
+      money: Math.random() > 0.5 ? 24000 - spent : batna - spent, rep: -5,
+      grade: 'ok',
+      text: `Risky! Bluffing about your BATNA can work short-term, but if caught, you lose all credibility. In real negotiations, <strong>experienced dealmakers verify claims</strong>. Bluffing erodes trust and can backfire — especially in repeated interactions.`
+    },
+  };
+
+  const r = results[choice];
+  // Make bluff result consistent
+  if (choice === 'bluff') {
+    r.money = 15000 - spent;
+    r.grade = 'bad';
+  }
+  setTimeout(() => showRoundResult(2, 'Deal or No Deal', r.money, r.rep, r.grade, r.text), 400);
+}
+
+// =========================================================
+// ROUND 3: THE INSIDER EDGE (Information Asymmetry)
+// =========================================================
+function playRound3(area) {
+  // Randomly determine if the truck is good or bad (player doesn't know!)
+  state.roundData.truckGood = Math.random() > 0.45; // 55% chance it's good
+  state.roundData.investigated = false;
+
+  area.innerHTML = `
+    <div class="scenario-box">
+      <h3>The Food Truck Deal</h3>
+      <p>Tony is selling his food truck business for <span class="highlight">$15,000</span>. He says it earns $3,000/month. But you can't be sure — this is <strong>information asymmetry</strong> in action. Tony knows the truth; you don't.</p>
+      <p class="mt-12">What do you do first?</p>
+    </div>
+    <div class="choices two-col">
+      <div class="choice-card" onclick="r3Step('investigate')">
+        <div class="choice-label">A) Pay for Due Diligence ($2,000)</div>
+        <div class="choice-desc">Hire an accountant to review Tony's financial records and inspect the truck. Costs you $2,000 but reveals the truth.</div>
+      </div>
+      <div class="choice-card" onclick="r3Step('ask')">
+        <div class="choice-label">B) Ask Tony Tough Questions (Free)</div>
+        <div class="choice-desc">Grill Tony with detailed questions and watch his body language. Free but less reliable.</div>
+      </div>
+      <div class="choice-card" onclick="r3Step('warranty')">
+        <div class="choice-label">C) Demand a Warranty Clause</div>
+        <div class="choice-desc">Tell Tony: "If the truck earns less than $2,500/month in the first 3 months, you refund half." This makes Tony share the risk.</div>
+      </div>
+      <div class="choice-card" onclick="r3Step('yolo')">
+        <div class="choice-label">D) Trust Tony & Buy Now</div>
+        <div class="choice-desc">He seems honest. Just buy it and hope for the best.</div>
+      </div>
+    </div>
+  `;
+}
+
+function r3Step(choice) {
+  const good = state.roundData.truckGood;
+  const area = document.getElementById('play-area');
+
+  if (choice === 'investigate') {
+    state.roundData.investigated = true;
+    // You find out the truth
+    if (good) {
+      area.innerHTML = `
+        <div class="scenario-box">
+          <h3>Due Diligence Results</h3>
+          <p>Your accountant confirms: the truck <span class="highlight text-green">really does earn $3,000/month</span>. The equipment is in great shape. Tony was telling the truth!</p>
+          <p class="mt-12">Now what?</p>
+        </div>
+        <div class="choices two-col">
+          <div class="choice-card" onclick="r3Final('buy_informed')">
+            <div class="choice-label">Buy for $15,000</div>
+            <div class="choice-desc">The numbers check out. Good deal!</div>
+          </div>
+          <div class="choice-card" onclick="r3Final('negotiate_down')">
+            <div class="choice-label">Negotiate Down to $12,000</div>
+            <div class="choice-desc">Use your knowledge to push for a better price.</div>
+          </div>
+        </div>
+      `;
+    } else {
+      area.innerHTML = `
+        <div class="scenario-box">
+          <h3>Due Diligence Results</h3>
+          <p>Yikes! The accountant found that the truck <span class="highlight text-red">actually only earns $1,200/month</span> and needs $4,000 in repairs. Tony was hiding the truth!</p>
+          <p class="mt-12">Now what?</p>
+        </div>
+        <div class="choices two-col">
+          <div class="choice-card" onclick="r3Final('walk_away')">
+            <div class="choice-label">Walk Away</div>
+            <div class="choice-desc">You're out $2,000 for the investigation, but you dodged a bullet.</div>
+          </div>
+          <div class="choice-card" onclick="r3Final('lowball')">
+            <div class="choice-label">Offer $6,000 (Take It or Leave It)</div>
+            <div class="choice-desc">Use your info advantage to flip the tables on Tony.</div>
+          </div>
+        </div>
+      `;
+    }
+    showScreen('screen-play');
+    return;
+  }
+
+  let moneyResult, repResult, grade, text;
+
+  if (choice === 'ask') {
+    if (good) {
+      moneyResult = 5000; repResult = 3; grade = 'ok';
+      text = `Tony answered confidently and the business is legit! You bought it for $15,000 and it's earning well. However, <strong>asking questions is a weak screening tool</strong> — good liars can pass. You got lucky this time. Spending on due diligence (like an accountant review) is a much <strong>stronger screening mechanism</strong>.`;
+    } else {
+      moneyResult = -8000; repResult = -4; grade = 'bad';
+      text = `Tony talked a great game — but the business was a dud. You lost money because <strong>verbal assurances aren't reliable screening tools</strong>. The seller has every incentive to lie when information is asymmetric. Professional due diligence or warranty clauses are how smart buyers protect themselves.`;
+    }
+  } else if (choice === 'warranty') {
+    if (good) {
+      moneyResult = 4000; repResult = 8; grade = 'great';
+      text = `Tony agreed to the warranty, which is actually a <strong>signal that the business is legit</strong> — if it were bad, he'd refuse the risk! The truck earns well. <strong>Warranty clauses are brilliant screening tools</strong> because they force the informed party to share the risk. Only confident sellers accept them.`;
+    } else {
+      moneyResult = 2000; repResult = 10; grade = 'great';
+      text = `Tony hesitated and eventually refused the warranty — which told you everything! A seller who won't stand behind their claims is hiding something. You walked away. <strong>Warranty clauses are powerful because they work both ways</strong>: honest sellers accept them (signaling quality), dishonest sellers refuse (revealing the truth).`;
+    }
+  } else { // yolo
+    if (good) {
+      moneyResult = 5000; repResult = 0; grade = 'ok';
+      text = `Lucky! The truck was actually good. But trusting blindly is dangerous — <strong>in markets with information asymmetry, the uninformed party needs protection mechanisms</strong> (due diligence, warranties, reputation checks). You won this gamble, but it was still a gamble.`;
+    } else {
+      moneyResult = -12000; repResult = -8; grade = 'bad';
+      text = `Ouch! The truck was a lemon. Tony knew and you didn't — textbook <strong>information asymmetry exploitation</strong>. This is why concepts like "buyer beware" exist. Smart buyers ALWAYS use screening tools: inspections, warranties, or third-party verification. Trust isn't a strategy.`;
+    }
+  }
+
+  setTimeout(() => showRoundResult(3, 'The Insider Edge', moneyResult, repResult, grade, text), 400);
+}
+
+function r3Final(choice) {
+  const good = state.roundData.truckGood;
+  let moneyResult, repResult, grade, text;
+
+  if (choice === 'buy_informed') {
+    moneyResult = 6000; repResult = 7; grade = 'great';
+    text = `Excellent! You used <strong>due diligence as a screening mechanism</strong> and confirmed the business was solid. The $2,000 you spent on investigation was an investment in certainty. You eliminated information asymmetry and made a confident, informed purchase.`;
+  } else if (choice === 'negotiate_down') {
+    moneyResult = 7500; repResult = 5; grade = 'great';
+    text = `Savvy move! By investigating first, you gained <strong>information parity</strong> — now you know as much as Tony. You used that knowledge to negotiate better terms. However, be careful — pushing too hard on fair sellers can damage future relationships.`;
+  } else if (choice === 'walk_away') {
+    moneyResult = -2000; repResult = 6; grade = 'ok';
+    text = `Smart call! You spent $2,000 on due diligence but <strong>saved yourself $13,000</strong> on a bad deal. That's the value of screening — sometimes the best deals are the ones you DON'T make. The investigation cost was insurance against information asymmetry.`;
+  } else if (choice === 'lowball') {
+    moneyResult = 4000; repResult = 4; grade = 'great';
+    text = `Now YOU have the information advantage! Tony had to accept your low offer because you knew the truth. This shows how <strong>information is power in negotiation</strong>. Due diligence flipped the asymmetry — Tony could no longer exploit what he knew.`;
+  }
+
+  setTimeout(() => showRoundResult(3, 'The Insider Edge', moneyResult, repResult, grade, text), 400);
+}
+
+// =========================================================
+// ROUND 4: RIVAL RETURNS (Repeated Game Dynamics)
+// =========================================================
+function playRound4(area) {
+  state.roundData.week = 0;
+  state.roundData.myMoves = [];
+  state.roundData.rivalMoves = [];
+  state.roundData.rivalStrategy = 'tft'; // tit-for-tat
+  state.roundData.totalProfit = 0;
+  r4NextWeek(area);
+}
+
+function r4NextWeek() {
+  const area = document.getElementById('play-area');
+  const d = state.roundData;
+  d.week++;
+
+  if (d.week > 5) {
+    // Calculate results
+    let grade, text;
+    const profit = d.totalProfit;
+    const coopCount = d.myMoves.filter(m => m === 'normal').length;
+
+    if (profit >= 4000) { grade = 'great'; }
+    else if (profit >= 2000) { grade = 'ok'; }
+    else { grade = 'bad'; }
+
+    const rivalCooped = d.rivalMoves.filter(m => m === 'normal').length;
+
+    text = `Over 5 weeks, you earned <strong>$${profit.toLocaleString()}</strong>. Your rival used a <strong>tit-for-tat strategy</strong> — they copied whatever you did the previous week.
+    <br><br>
+    You cooperated ${coopCount}/5 weeks. Your rival cooperated ${rivalCooped}/5 weeks.
+    <br><br>
+    <strong>Key insight:</strong> In repeated games, cooperation can emerge even between rivals! Tit-for-tat (start friendly, then mirror the other player) is one of the most successful strategies. It's nice (starts cooperative), retaliatory (punishes cheating), forgiving (returns to cooperation), and clear (easy to understand).
+    ${coopCount >= 4 ? '<br><br>You discovered that <strong>sustained cooperation beats short-term cheating</strong> in repeated interactions!' : '<br><br>Notice how slashing prices triggered a price war that hurt BOTH of you. <strong>Short-term gains from cheating lead to long-term losses in repeated games.</strong>'}`;
+
+    const repBonus = coopCount >= 4 ? 8 : coopCount >= 2 ? 3 : -5;
+    showRoundResult(4, 'Rival Returns', profit, repBonus, grade, text);
+    return;
+  }
+
+  // Determine rival's move
+  let rivalMove;
+  if (d.week === 1) {
+    rivalMove = 'normal'; // TFT starts cooperating
+  } else {
+    rivalMove = d.myMoves[d.myMoves.length - 1]; // copy player's last move
+  }
+
+  // Build history table
+  let historyHTML = '';
+  if (d.week > 1) {
+    historyHTML = `
+      <table class="rival-table">
+        <tr><th>Week</th><th>Your Price</th><th>Rival's Price</th><th>Your Profit</th></tr>
+        ${d.myMoves.map((m, i) => {
+          const rm = d.rivalMoves[i];
+          let profit;
+          if (m === 'normal' && rm === 'normal') profit = '$1,200';
+          else if (m === 'slash' && rm === 'normal') profit = '$2,000';
+          else if (m === 'normal' && rm === 'slash') profit = '$200';
+          else profit = '$500';
+          return `<tr><td>${i + 1}</td><td>${m === 'normal' ? 'Normal' : 'Slashed'}</td><td>${rm === 'normal' ? 'Normal' : 'Slashed'}</td><td>${profit}</td></tr>`;
+        }).join('')}
+      </table>
+    `;
+  }
+
+  area.innerHTML = `
+    <div class="scenario-box">
+      <h3>Week ${d.week} of 5</h3>
+      ${historyHTML}
+      <p class="mt-12">The payoff matrix each week:</p>
+      <table class="rival-table">
+        <tr><th></th><th>Rival: Normal Price</th><th>Rival: Slash Price</th></tr>
+        <tr><td class="fw-700">You: Normal</td><td class="text-green">You: $1,200 / Rival: $1,200</td><td class="text-red">You: $200 / Rival: $2,000</td></tr>
+        <tr><td class="fw-700">You: Slash</td><td class="text-gold">You: $2,000 / Rival: $200</td><td class="text-dim">You: $500 / Rival: $500</td></tr>
+      </table>
+      <p class="mt-12">What do you do this week?</p>
+    </div>
+    <div class="choices two-col">
+      <div class="choice-card" onclick="r4Choose('normal')">
+        <div class="choice-label">Keep Normal Prices</div>
+        <div class="choice-desc">Cooperate. If rival does the same, you both earn $1,200.</div>
+      </div>
+      <div class="choice-card" onclick="r4Choose('slash')">
+        <div class="choice-label">Slash Prices!</div>
+        <div class="choice-desc">Undercut! If rival keeps normal prices, you steal customers and earn $2,000.</div>
+      </div>
+    </div>
+  `;
+
+  // Store rival's pre-determined move
+  state.roundData.pendingRivalMove = rivalMove;
+  showScreen('screen-play');
+}
+
+function r4Choose(move) {
+  const d = state.roundData;
+  const rivalMove = d.pendingRivalMove;
+
+  d.myMoves.push(move);
+  d.rivalMoves.push(rivalMove);
+
+  // Calculate profit
+  let profit;
+  if (move === 'normal' && rivalMove === 'normal') profit = 1200;
+  else if (move === 'slash' && rivalMove === 'normal') profit = 2000;
+  else if (move === 'normal' && rivalMove === 'slash') profit = 200;
+  else profit = 500;
+
+  d.totalProfit += profit;
+
+  setTimeout(() => r4NextWeek(), 300);
+}
+
+// =========================================================
+// ROUND 5: BRAND BUILDER (Reputation as Strategic Asset)
+// =========================================================
+function playRound5(area) {
+  state.roundData.step = 0;
+  state.roundData.repChanges = 0;
+  state.roundData.moneyChanges = 0;
+  state.roundData.decisions = [];
+  r5NextScenario();
+}
+
+function r5NextScenario() {
+  const area = document.getElementById('play-area');
+  const d = state.roundData;
+  d.step++;
+
+  const scenarios = [
+    {
+      title: 'The Shortcut Temptation',
+      desc: 'You can save $3,000 by using cheaper materials in your product. Customers probably won\'t notice... at first.',
+      a: { label: 'Use Cheap Materials', desc: 'Save $3,000 now. 40% chance customers find out and you lose reputation.', money: 3000, rep: -8, risk: true },
+      b: { label: 'Keep Quality High', desc: 'Costs more, but your reputation stays strong.', money: -1000, rep: 5, risk: false },
+    },
+    {
+      title: 'Viral Complaint',
+      desc: 'A customer posts a viral video complaining about your service (it was actually their fault). It\'s getting thousands of views.',
+      a: { label: 'Ignore It', desc: 'It\'ll blow over... probably. Save time and money.', money: 0, rep: -6, risk: false },
+      b: { label: 'Public Apology + Free Replacement', desc: 'Costs $1,500 but shows you care about every customer.', money: -1500, rep: 10, risk: false },
+    },
+    {
+      title: 'The Lucrative Lie',
+      desc: 'A big client asks if your product has a feature it doesn\'t have yet. Saying yes gets you a $8,000 contract. You could probably build the feature in time... maybe.',
+      a: { label: 'Say Yes (Stretch the Truth)', desc: 'Get the $8,000 now. Rush to build the feature. 50% chance you can\'t deliver.', money: 4000, rep: -10, risk: true },
+      b: { label: 'Be Honest', desc: 'Tell them it\'s coming soon. You might lose the deal but keep your word.', money: 2000, rep: 7, risk: false },
+    },
+  ];
+
+  if (d.step > 3) {
+    // Tally results
+    const totalMoney = d.moneyChanges;
+    const totalRep = d.repChanges;
+    const honestCount = d.decisions.filter(x => x === 'b').length;
+
+    let grade, text;
+    if (honestCount >= 2) {
+      grade = 'great';
+      text = `You made the reputation-building choice ${honestCount}/3 times. <strong>Reputation is a long-term investment</strong> — it costs money now but pays back more later through customer loyalty, premium pricing, and better partnerships.
+      <br><br>
+      Think of reputation like a savings account: every honest decision is a deposit, every shortcut is a withdrawal. <strong>Companies with strong reputations outperform over time because trust reduces transaction costs.</strong>`;
+    } else if (honestCount === 1) {
+      grade = 'ok';
+      text = `Mixed bag! You built reputation sometimes but took shortcuts too. In business, <strong>inconsistency is the reputation killer</strong>. One bad decision can undo years of trust-building. The most successful brands are relentlessly consistent in their values.`;
+    } else {
+      grade = 'bad';
+      text = `You chose quick profits every time. Short-term smart, but <strong>reputation destruction is exponential</strong> — each scandal makes the next one more damaging. Companies like this eventually face a "reputation death spiral" where nobody trusts them.`;
+    }
+
+    showRoundResult(5, 'Brand Builder', totalMoney, totalRep, grade, text);
+    return;
+  }
+
+  const s = scenarios[d.step - 1];
+  area.innerHTML = `
+    <div class="scenario-box">
+      <h3>Decision ${d.step} of 3: ${s.title}</h3>
+      <p>${s.desc}</p>
+    </div>
+    <div class="choices two-col">
+      <div class="choice-card" onclick="r5Choose('a')">
+        <div class="choice-label">${s.a.label}</div>
+        <div class="choice-desc">${s.a.desc}</div>
+      </div>
+      <div class="choice-card" onclick="r5Choose('b')">
+        <div class="choice-label">${s.b.label}</div>
+        <div class="choice-desc">${s.b.desc}</div>
+      </div>
+    </div>
+  `;
+  showScreen('screen-play');
+}
+
+function r5Choose(choice) {
+  const d = state.roundData;
+  const scenarios = [
+    {
+      a: { money: 3000, rep: Math.random() < 0.4 ? -8 : 2, risk: true },
+      b: { money: -1000, rep: 5 },
+    },
+    {
+      a: { money: 0, rep: -6 },
+      b: { money: -1500, rep: 10 },
+    },
+    {
+      a: { money: Math.random() < 0.5 ? 8000 : -3000, rep: Math.random() < 0.5 ? -10 : 2, risk: true },
+      b: { money: 2000, rep: 7 },
+    },
+  ];
+
+  const s = scenarios[d.step - 1][choice];
+  d.moneyChanges += s.money;
+  d.repChanges += s.rep;
+  d.decisions.push(choice);
+
+  setTimeout(() => r5NextScenario(), 300);
+}
+
+// =========================================================
+// ROUND 6: LOCK IT IN (Commitment Devices)
+// =========================================================
+function playRound6(area) {
+  area.innerHTML = `
+    <div class="scenario-box">
+      <h3>The Partnership Problem</h3>
+      <p>TechVision Inc. wants to partner with you on a <span class="highlight">$40,000 joint project</span>. But they're worried you might bail halfway — after all, you could take what you learn and do it alone.</p>
+      <p class="mt-12">You need to make a <strong>credible commitment</strong> to lock in the deal. Choose your commitment device:</p>
+    </div>
+    <div class="choices two-col">
+      <div class="choice-card" onclick="r6Pick('escrow')">
+        <div class="choice-label">A) $10,000 Escrow Deposit</div>
+        <div class="choice-desc">Put $10,000 in a third-party escrow account. You lose it if you bail. A strong financial commitment.</div>
+      </div>
+      <div class="choice-card" onclick="r6Pick('public')">
+        <div class="choice-label">B) Public Announcement</div>
+        <div class="choice-desc">Announce the partnership at a big industry event. If you bail, everyone knows — your reputation is on the line.</div>
+      </div>
+      <div class="choice-card" onclick="r6Pick('penalty')">
+        <div class="choice-label">C) Contract with $20K Penalty</div>
+        <div class="choice-desc">Sign a legal contract: if either side backs out, they pay $20,000 to the other. Both sides are locked in.</div>
+      </div>
+      <div class="choice-card" onclick="r6Pick('verbal')">
+        <div class="choice-label">D) Promise Really Hard</div>
+        <div class="choice-desc">"I REALLY promise I won't bail. You can trust me. Pinky swear." No financial or legal commitment.</div>
+      </div>
+    </div>
+  `;
+}
+
+function r6Pick(choice) {
+  const results = {
+    escrow: {
+      money: 7000, rep: 8, grade: 'great',
+      text: `TechVision loved it! The escrow deposit is a classic <strong>commitment device</strong> — you put real money on the line, making it costly to back out. This made your commitment <strong>credible</strong> because it changed your incentives: now bailing costs you $10,000.
+      <br><br>
+      The partnership succeeded! You earned your escrow back plus $7,000 profit. <strong>The best commitment devices make breaking your promise more expensive than keeping it.</strong>`
+    },
+    'public': {
+      money: 5000, rep: 10, grade: 'great',
+      text: `Smart! The public announcement uses your <strong>reputation as collateral</strong>. Backing out now would damage your public image — a cost that's hard to undo. TechVision saw this as credible because you'd face real consequences for bailing.
+      <br><br>
+      Partnership succeeded! Earned $5,000 profit. <strong>Public commitments work because they create social pressure and reputation costs.</strong> Politicians and CEOs use this strategy constantly.`
+    },
+    penalty: {
+      money: 8000, rep: 6, grade: 'great',
+      text: `Excellent! A penalty contract is the <strong>gold standard of commitment devices</strong>. It uses the legal system to enforce your promise. Both sides are protected, and both have skin in the game.
+      <br><br>
+      Partnership was a huge success! $8,000 profit. <strong>Contracts with penalties are credible because a third party (the courts) enforces them.</strong> The penalty must be large enough to deter cheating.`
+    },
+    verbal: {
+      money: -2000, rep: -6, grade: 'bad',
+      text: `TechVision walked away. A verbal promise is <strong>not a credible commitment</strong> because there's no cost to breaking it! Words are cheap — literally. Without changing your incentives, TechVision has no reason to believe you.
+      <br><br>
+      <strong>Key lesson: A commitment is only credible if breaking it is costly.</strong> Escrow deposits, contracts with penalties, and public announcements all create real costs for defection. "Trust me" doesn't.`
+    },
+  };
+
+  const r = results[choice];
+  setTimeout(() => showRoundResult(6, 'Lock It In', r.money, r.rep, r.grade, r.text), 400);
+}
+
+// =========================================================
+// ROUND 7: BOARDROOM BRAWL (Multi-Party Bargaining)
+// =========================================================
+function playRound7(area) {
+  state.roundData.step = 0;
+  state.roundData.allyChoice = null;
+  r7Step1();
+}
+
+function r7Step1() {
+  const area = document.getElementById('play-area');
+  state.roundData.step = 1;
+
+  area.innerHTML = `
+    <div class="scenario-box">
+      <h3>Three-Way Deal: The Mall Project</h3>
+      <p>Three companies are negotiating to build a shopping mall worth <span class="highlight">$60,000 in profit</span> to split:</p>
+    </div>
+    <div class="party-panels">
+      <div class="party-panel" style="border-color: var(--green);">
+        <h4 class="text-green">You (BuildCo)</h4>
+        <p>Construction. You build the mall. Without you, there's no building.</p>
+        <p class="mt-12 fw-700">Wants: $25,000+</p>
+      </div>
+      <div class="party-panel" style="border-color: var(--blue);">
+        <h4 class="text-blue">TechWave</h4>
+        <p>Smart building tech. Makes the mall high-tech and modern. Replaceable but adds $15K in value.</p>
+        <p class="mt-12 fw-700">Wants: $20,000+</p>
+      </div>
+      <div class="party-panel" style="border-color: var(--gold);">
+        <h4 class="text-gold">MoneyBank</h4>
+        <p>Provides the financing. Without them, nobody can afford to start. Hard to replace.</p>
+        <p class="mt-12 fw-700">Wants: $25,000+</p>
+      </div>
+    </div>
+    <div class="scenario-box mt-12">
+      <p>You need 2 of 3 parties to agree. <strong>Step 1:</strong> Who do you approach for an alliance first?</p>
+    </div>
+    <div class="choices two-col mt-12">
+      <div class="choice-card" onclick="r7Step2('tech')">
+        <div class="choice-label">Ally with TechWave</div>
+        <div class="choice-desc">Team up with TechWave first. Together you can cut MoneyBank's share since you'd control the project.</div>
+      </div>
+      <div class="choice-card" onclick="r7Step2('bank')">
+        <div class="choice-label">Ally with MoneyBank</div>
+        <div class="choice-desc">Team up with the money. Together you could build a simpler mall without TechWave's expensive tech.</div>
+      </div>
+    </div>
+  `;
+  showScreen('screen-play');
+}
+
+function r7Step2(ally) {
+  const area = document.getElementById('play-area');
+  state.roundData.allyChoice = ally;
+  state.roundData.step = 2;
+
+  if (ally === 'tech') {
+    area.innerHTML = `
+      <div class="scenario-box">
+        <h3>Alliance Formed: You + TechWave</h3>
+        <p>You and TechWave agree to work together. Now you need to decide how to handle MoneyBank.</p>
+        <p class="mt-12"><strong>MoneyBank</strong> knows you two are allied and is nervous about being squeezed.</p>
+      </div>
+      <div class="choices two-col mt-12">
+        <div class="choice-card" onclick="r7Step3('squeeze')">
+          <div class="choice-label">A) Squeeze MoneyBank</div>
+          <div class="choice-desc">Offer MoneyBank only $12,000 (of $60K). You and TechWave split $48,000. Risky — MoneyBank might walk.</div>
+        </div>
+        <div class="choice-card" onclick="r7Step3('fair_tech')">
+          <div class="choice-label">B) Fair Three-Way Split</div>
+          <div class="choice-desc">Propose $22K / $18K / $20K (You / TechWave / MoneyBank). Everyone gets a decent deal.</div>
+        </div>
+        <div class="choice-card" onclick="r7Step3('side_deal')">
+          <div class="choice-label">C) Secret Side Deal with MoneyBank</div>
+          <div class="choice-desc">Quietly offer MoneyBank a better deal ($22K) to dump TechWave and split the rest between you two.</div>
+        </div>
+      </div>
+    `;
+  } else {
+    area.innerHTML = `
+      <div class="scenario-box">
+        <h3>Alliance Formed: You + MoneyBank</h3>
+        <p>You and MoneyBank agree to work together. TechWave is on the outside looking in.</p>
+        <p class="mt-12"><strong>TechWave</strong> is scrambling — they know you could build a simpler mall without them.</p>
+      </div>
+      <div class="choices two-col mt-12">
+        <div class="choice-card" onclick="r7Step3('exclude')">
+          <div class="choice-label">A) Cut TechWave Out</div>
+          <div class="choice-desc">Build a basic mall. Split $45,000 between you ($23K) and MoneyBank ($22K). Less total profit but bigger share.</div>
+        </div>
+        <div class="choice-card" onclick="r7Step3('fair_bank')">
+          <div class="choice-label">B) Include TechWave Fairly</div>
+          <div class="choice-desc">Bring TechWave in for $15K, you get $23K, MoneyBank gets $22K. Full $60K project.</div>
+        </div>
+        <div class="choice-card" onclick="r7Step3('lowball_tech')">
+          <div class="choice-label">C) Include TechWave at Minimum</div>
+          <div class="choice-desc">Offer TechWave only $8K (take it or leave it). You and MoneyBank split the rest.</div>
+        </div>
+      </div>
+    `;
+  }
+  showScreen('screen-play');
+}
+
+function r7Step3(strategy) {
+  let money, rep, grade, text;
+
+  switch (strategy) {
+    case 'squeeze':
+      money = -1000; rep = -5; grade = 'bad';
+      text = `MoneyBank walked! They found another project and left your alliance scrambling. <strong>In multi-party bargaining, squeezing one party too hard can collapse the whole deal.</strong>
+      <br><br>
+      MoneyBank's <strong>outside option</strong> (other projects) gave them the power to say no. When someone is essential to the deal, they have leverage — ignoring this is a classic multi-party bargaining mistake.
+      <br><br>
+      <strong>Key insight: In 3+ party negotiations, every party can threaten to form an alternative coalition. No one can be squeezed below their outside option.</strong>`;
+      break;
+    case 'fair_tech':
+      money = 7000; rep = 10; grade = 'great';
+      text = `Deal done! Everyone agreed because the split respected each party's <strong>contribution and alternatives</strong>.
+      <br><br>
+      <strong>Fair splits in multi-party bargaining</strong> tend to be stable because no one has an incentive to defect and form a different coalition. This is related to the concept of the "core" in game theory — a deal is stable when no sub-group can do better on their own.
+      <br><br>
+      <strong>Key insight: In multi-party deals, the most sustainable agreements reflect each party's true value and outside options.</strong>`;
+      break;
+    case 'side_deal':
+      money = 5000; rep = -8; grade = 'ok';
+      text = `Sneaky! You betrayed TechWave for a better deal with MoneyBank. It worked... this time. But <strong>in multi-party bargaining, backstabbing destroys trust</strong>.
+      <br><br>
+      TechWave will remember this. And MoneyBank now knows you're willing to betray allies — will they trust you in the future? <strong>Coalitions built on betrayal are inherently unstable</strong> because everyone fears being the next one cut out.
+      <br><br>
+      <strong>Key insight: Your reputation in multi-party settings follows you. Today's betrayal is tomorrow's lost opportunity.</strong>`;
+      break;
+    case 'exclude':
+      money = 5000; rep = 3; grade = 'ok';
+      text = `You built a simpler mall without TechWave. It works, but you left $15,000 of value on the table!
+      <br><br>
+      <strong>Excluding parties reduces total value.</strong> In multi-party bargaining, the biggest pie usually requires the most participants. Your job isn't just to get a big slice — it's to make sure the pie is as big as possible.
+      <br><br>
+      <strong>Key insight: The best multi-party agreements maximize total value AND give everyone enough to stay in the deal.</strong>`;
+      break;
+    case 'fair_bank':
+      money = 8000; rep = 10; grade = 'great';
+      text = `Excellent negotiating! You included everyone, maximized the total pie ($60K), and got the biggest share ($23K) because <strong>you're the hardest to replace</strong> (construction is essential).
+      <br><br>
+      This is the <strong>"Shapley Value"</strong> approach — each party gets paid roughly based on their marginal contribution. You're essential, MoneyBank is hard to replace, and TechWave is nice-to-have.
+      <br><br>
+      <strong>Key insight: In multi-party deals, your share should reflect how much value you uniquely add. Be indispensable!</strong>`;
+      break;
+    case 'lowball_tech':
+      money = 6500; rep = 1; grade: 'ok';
+      text = `TechWave reluctantly accepted. They had no better option, so you exploited their weak bargaining position. You got more money, but <strong>TechWave will do the minimum possible</strong> and resent the deal.
+      <br><br>
+      This illustrates the <strong>"participation constraint"</strong> — parties will accept a deal as long as it beats their outside option, even if they hate it. But resentful partners often underperform or sabotage.
+      <br><br>
+      <strong>Key insight: Just because you CAN squeeze someone doesn't mean you should. Leaving some value on the table creates goodwill and better execution.</strong>`;
+      grade = 'ok'; money = 6500; rep = 1;
+      break;
+  }
+
+  setTimeout(() => showRoundResult(7, 'Boardroom Brawl', money, rep, grade, text), 400);
+}
+
+// =========================================================
+// RESULTS & FINAL SCREEN
+// =========================================================
+function showRoundResult(roundNum, title, moneyEarned, repEarned, grade, explanation) {
+  const gradeLabels = { great: 'Excellent!', ok: 'Not Bad', bad: 'Oof...' };
+
+  state.money += moneyEarned;
+  state.rep += repEarned;
+  if (state.rep < 0) state.rep = 0;
+  if (state.rep > 100) state.rep = 100;
+
+  state.scores.push({ round: roundNum, title, moneyEarned, repEarned, grade });
+  updateHUD();
+
+  const el = document.getElementById('result-content');
+  el.innerHTML = `
+    <div class="result-box">
+      <h3>Round ${roundNum} Complete</h3>
+      <div class="result-grade ${grade}">${gradeLabels[grade]}</div>
+      <div class="result-earnings">
+        <div class="earn-item">
+          <span class="earn-label">Cash Earned</span>
+          <span class="earn-value money">${moneyEarned >= 0 ? '+' : ''}$${moneyEarned.toLocaleString()}</span>
+        </div>
+        <div class="earn-item">
+          <span class="earn-label">Reputation</span>
+          <span class="earn-value rep">${repEarned >= 0 ? '+' : ''}${repEarned}</span>
+        </div>
+      </div>
+      <div class="result-explanation">${explanation}</div>
+      <button class="btn btn-gold mt-20" onclick="nextRound()">
+        ${roundNum < 7 ? 'Next Round' : 'See Final Results'}
+      </button>
+    </div>
+  `;
+  showScreen('screen-result');
+}
+
+function showFinal() {
+  document.getElementById('hud').style.display = 'none';
+
+  // Calculate rank
+  const totalScore = state.money + (state.rep * 100);
+  let rank, rankColor;
+  if (totalScore >= 60000) { rank = 'Deal Dynasty Tycoon'; rankColor = 'var(--gold)'; }
+  else if (totalScore >= 40000) { rank = 'Savvy Dealmaker'; rankColor = 'var(--green)'; }
+  else if (totalScore >= 25000) { rank = 'Aspiring Entrepreneur'; rankColor = 'var(--blue)'; }
+  else { rank = 'Back to Business School'; rankColor = 'var(--red)'; }
+
+  const greats = state.scores.filter(s => s.grade === 'great').length;
+
+  const el = document.getElementById('screen-final');
+  el.innerHTML = `
+    <div class="round-number">Game Complete</div>
+    <div class="final-rank" style="color: ${rankColor}">${rank}</div>
+    <div class="final-stats">
+      <div class="final-stat">
+        <span class="fs-val text-green">$${state.money.toLocaleString()}</span>
+        <span class="fs-label">Total Cash</span>
+      </div>
+      <div class="final-stat">
+        <span class="fs-val text-gold">${state.rep}</span>
+        <span class="fs-label">Reputation</span>
+      </div>
+      <div class="final-stat">
+        <span class="fs-val text-blue">${greats}/7</span>
+        <span class="fs-label">Excellent Rounds</span>
+      </div>
+    </div>
+    <div class="final-breakdown">
+      <h4>Round Breakdown</h4>
+      ${state.scores.map(s => `
+        <div class="breakdown-row">
+          <span class="br-name">R${s.round}: ${s.title}</span>
+          <span>
+            <span class="${s.moneyEarned >= 0 ? 'text-green' : 'text-red'}">${s.moneyEarned >= 0 ? '+' : ''}$${s.moneyEarned.toLocaleString()}</span>
+            &nbsp;|&nbsp;
+            <span class="${s.repEarned >= 0 ? 'text-gold' : 'text-red'}">${s.repEarned >= 0 ? '+' : ''}${s.repEarned} rep</span>
+          </span>
+          <span class="br-score ${s.grade}">${s.grade === 'great' ? 'Excellent' : s.grade === 'ok' ? 'OK' : 'Poor'}</span>
+        </div>
+      `).join('')}
+    </div>
+    <div class="scenario-box mt-20" style="max-width:600px;">
+      <h3>What You Learned</h3>
+      <p><strong class="text-gold">Signaling & Screening:</strong> Costly, hard-to-fake actions prove quality.</p>
+      <p class="mt-12"><strong class="text-gold">BATNA:</strong> Your best alternative determines your negotiating power.</p>
+      <p class="mt-12"><strong class="text-gold">Information Asymmetry:</strong> Knowledge is power — use due diligence to level the playing field.</p>
+      <p class="mt-12"><strong class="text-gold">Repeated Games:</strong> Cooperation beats cheating when you'll meet again.</p>
+      <p class="mt-12"><strong class="text-gold">Reputation:</strong> A long-term investment that compounds over time.</p>
+      <p class="mt-12"><strong class="text-gold">Commitment Devices:</strong> Make promises credible by making them costly to break.</p>
+      <p class="mt-12"><strong class="text-gold">Multi-Party Bargaining:</strong> Build coalitions, maximize total value, and be indispensable.</p>
+    </div>
+    <button class="btn btn-gold mt-20" onclick="location.reload()">Play Again</button>
+  `;
+
+  showScreen('screen-final');
+
+  // Confetti!
+  launchConfetti();
+}
+
+// =========================================================
+// CONFETTI (fun reward animation)
+// =========================================================
+function launchConfetti() {
+  const canvas = document.getElementById('confetti');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const pieces = [];
+  const colors = ['#f0c040', '#e74c3c', '#2ecc71', '#3498db', '#9b59b6', '#ff6b6b', '#48dbfb'];
+
+  for (let i = 0; i < 150; i++) {
+    pieces.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height - canvas.height,
+      w: Math.random() * 10 + 5,
+      h: Math.random() * 6 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      vy: Math.random() * 3 + 2,
+      vx: Math.random() * 2 - 1,
+      rot: Math.random() * 360,
+      rotSpeed: Math.random() * 10 - 5,
+      opacity: 1,
+    });
+  }
+
+  let frame = 0;
+  function animate() {
+    frame++;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    pieces.forEach(p => {
+      p.y += p.vy;
+      p.x += p.vx;
+      p.rot += p.rotSpeed;
+      if (frame > 120) p.opacity -= 0.01;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rot * Math.PI) / 180);
+      ctx.globalAlpha = Math.max(0, p.opacity);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+
+    if (frame < 250) {
+      requestAnimationFrame(animate);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+  animate();
+}
+</script>
+
+</body>
+</html>
